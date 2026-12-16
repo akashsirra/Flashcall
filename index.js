@@ -1,5 +1,6 @@
 const express = require('express');
 const cors = require('cors');
+const { parseCoordinates } = require('./coordinates');
 
 const app = express();
 app.use(cors());
@@ -112,18 +113,14 @@ app.post('/events', async (req, res) => {
 // Register or update a user's push subscription + location
 app.post('/register', async (req, res) => {
   try {
-    const { subscription, lat, lng } = req.body;
+    const { subscription, lat, lng } = req.body || {};
     const endpoint = subscription?.endpoint;
+    const coordinates = parseCoordinates(lat, lng);
 
     if (
       !endpoint ||
       typeof endpoint !== 'string' ||
-      !Number.isFinite(Number(lat)) ||
-      !Number.isFinite(Number(lng)) ||
-      Number(lat) < -90 ||
-      Number(lat) > 90 ||
-      Number(lng) < -180 ||
-      Number(lng) > 180
+      !coordinates
     ) {
       return res.status(400).json({
         ok: false,
@@ -145,8 +142,8 @@ app.post('/register', async (req, res) => {
       [
         JSON.stringify(subscription),
         endpoint,
-        Number(lat),
-        Number(lng)
+        coordinates.latitude,
+        coordinates.longitude
       ]
     );
 
@@ -166,20 +163,12 @@ app.post('/register', async (req, res) => {
 // Send a flash broadcast to nearby users
 app.post('/flash', async (req, res) => {
   try {
-    const { lat, lng, message, minutes, theme } = req.body;
+    const { lat, lng, message, minutes, theme } = req.body || {};
 
-    const latitude = Number(lat);
-    const longitude = Number(lng);
+    const coordinates = parseCoordinates(lat, lng);
     const duration = Number(minutes);
 
-    if (
-      !Number.isFinite(latitude) ||
-      !Number.isFinite(longitude) ||
-      latitude < -90 ||
-      latitude > 90 ||
-      longitude < -180 ||
-      longitude > 180
-    ) {
+    if (!coordinates) {
       return res.status(400).json({
         ok: false,
         error: 'INVALID_LOCATION'
@@ -234,7 +223,7 @@ app.post('/flash', async (req, res) => {
              )
            )
          ) < $3`,
-      [latitude, longitude, radiusKm]
+      [coordinates.latitude, coordinates.longitude, radiusKm]
     );
 
     let sent = 0;
